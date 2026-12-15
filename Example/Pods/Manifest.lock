@@ -4,7 +4,7 @@ PODS:
   - FBSnapshotTestCase/Core (2.1.4)
   - FBSnapshotTestCase/SwiftSupport (2.1.4):
     - FBSnapshotTestCase/Core
-  - GGAFNetworking (0.1.0)
+  - GGAFNetworking (1.1.1)
 
 DEPENDENCIES:
   - FBSnapshotTestCase
@@ -20,8 +20,8 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   FBSnapshotTestCase: 094f9f314decbabe373b87cc339bea235a63e07a
-  GGAFNetworking: d20dc327082d0915f570202ab12f3f2eeb291538
+  GGAFNetworking: 28d56a35fdd6784cb6e06d8f1cb4fc53909a2eab
 
-PODFILE CHECKSUM: eec2b0cb5e819c70977b85c414a09a4eba96c73c
+PODFILE CHECKSUM: 8ddadf60bd419c2386a7d5f7368025dc80381ae5
 
-COCOAPODS: 1.16.2
+COCOAPODS: 1.17.0
