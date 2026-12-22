@@ -18,11 +18,8 @@
   "platforms": {
     "ios": "15.0"
   },
-  "source_files": "GGAFNetworking/Classes/**/*",
-  "exclude_files": "GGAFNetworking/Classes/**/PrivacyInfo.xcprivacy",
-  "resources": [
-    "GGAFNetworking/Classes/PrivacyInfo.xcprivacy"
-  ],
+  "source_files": "GGAFNetworking/Classes/**/*.{h,m}",
+  "resources": "GGAFNetworking/Classes/PrivacyInfo.xcprivacy",
   "frameworks": [
     "UIKit",
     "Foundation",
