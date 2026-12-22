@@ -32,11 +32,7 @@ Pod::Spec.new do |s|
 
   s.source_files = 'GGAFNetworking/Classes/**/*.{h,m}'
   s.exclude_files = 'GGAFNetworking/Classes/PrivacyInfo.xcprivacy'
-  
-  # 包含PrivacyInfo.xcprivacy文件
-  s.resources = [
-    'GGAFNetworking/Classes/PrivacyInfo.xcprivacy'
-  ]
+  s.resources = 'GGAFNetworking/Classes/PrivacyInfo.xcprivacy'
 
   # s.public_header_files = 'Pod/Classes/**/*.h'
   s.frameworks = 'UIKit', 'Foundation', 'SystemConfiguration', 'MobileCoreServices', 'CoreGraphics', 'UniformTypeIdentifiers'
