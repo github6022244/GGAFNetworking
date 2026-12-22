@@ -30,7 +30,7 @@ Pod::Spec.new do |s|
 
   s.ios.deployment_target = '15.0'
 
-  s.source_files = 'GGAFNetworking/Classes/**/*'
+  s.source_files = 'GGAFNetworking/Classes/**/*.{h,m}'
   s.exclude_files = 'GGAFNetworking/Classes/**/PrivacyInfo.xcprivacy'
   
   # 包含PrivacyInfo.xcprivacy文件
