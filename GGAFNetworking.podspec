@@ -31,7 +31,6 @@ Pod::Spec.new do |s|
   s.ios.deployment_target = '15.0'
 
   s.source_files = 'GGAFNetworking/Classes/**/*.{h,m}'
-  s.exclude_files = 'GGAFNetworking/Classes/PrivacyInfo.xcprivacy'
   s.resources = 'GGAFNetworking/Classes/PrivacyInfo.xcprivacy'
 
   # s.public_header_files = 'Pod/Classes/**/*.h'
