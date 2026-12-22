@@ -8,7 +8,7 @@
 
 Pod::Spec.new do |s|
   s.name             = 'GGAFNetworking'
-  s.version          = '1.1.1'
+  s.version          = '1.1.2'
   s.summary          = '基于AFNetworking 4.0.1 版本完善'
 
 # This description is used to generate tags and improve search results.
@@ -31,13 +31,14 @@ Pod::Spec.new do |s|
   s.ios.deployment_target = '15.0'
 
   s.source_files = 'GGAFNetworking/Classes/**/*'
+  s.exclude_files = 'GGAFNetworking/Classes/**/PrivacyInfo.xcprivacy'
   
   # 包含PrivacyInfo.xcprivacy文件
   s.resources = [
-    'GGAFNetworking/Assets/PrivacyInfo.xcprivacy'
+    'GGAFNetworking/Classes/PrivacyInfo.xcprivacy'
   ]
 
   # s.public_header_files = 'Pod/Classes/**/*.h'
-  s.frameworks = 'UIKit', 'Foundation', 'SystemConfiguration', 'MobileCoreServices', 'CoreGraphics'
+  s.frameworks = 'UIKit', 'Foundation', 'SystemConfiguration', 'MobileCoreServices', 'CoreGraphics', 'UniformTypeIdentifiers'
   # s.dependency 'AFNetworking', '~> 2.3'
 end

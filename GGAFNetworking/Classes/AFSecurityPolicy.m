@@ -53,19 +53,19 @@ static id AFPublicKeyForCertificate(NSData *certificate) {
     SecCertificateRef allowedCertificate;
     SecPolicyRef policy = nil;
     SecTrustRef allowedTrust = nil;
-    SecTrustResultType result;
+    CFErrorRef evaluateError = NULL;
 
     allowedCertificate = SecCertificateCreateWithData(NULL, (__bridge CFDataRef)certificate);
     __Require_Quiet(allowedCertificate != NULL, _out);
 
     policy = SecPolicyCreateBasicX509();
     __Require_noErr_Quiet(SecTrustCreateWithCertificates(allowedCertificate, policy, &allowedTrust), _out);
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    __Require_noErr_Quiet(SecTrustEvaluate(allowedTrust, &result), _out);
-#pragma clang diagnostic pop
 
-    allowedPublicKey = (__bridge_transfer id)SecTrustCopyPublicKey(allowedTrust);
+    // SecTrustEvaluate -> SecTrustEvaluateWithError
+    __Require_Quiet(SecTrustEvaluateWithError(allowedTrust, &evaluateError), _out);
+
+    // SecTrustCopyPublicKey -> SecTrustCopyKey
+    allowedPublicKey = (__bridge_transfer id)SecTrustCopyKey(allowedTrust);
 
 _out:
     if (allowedTrust) {
@@ -79,74 +79,84 @@ _out:
     if (allowedCertificate) {
         CFRelease(allowedCertificate);
     }
+    if (evaluateError) {
+        CFRelease(evaluateError);
+    }
 
     return allowedPublicKey;
 }
 
 static BOOL AFServerTrustIsValid(SecTrustRef serverTrust) {
-    BOOL isValid = NO;
-    SecTrustResultType result;
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    __Require_noErr_Quiet(SecTrustEvaluate(serverTrust, &result), _out);
-#pragma clang diagnostic pop
-
-    isValid = (result == kSecTrustResultUnspecified || result == kSecTrustResultProceed);
-
-_out:
-    return isValid;
+    CFErrorRef error = NULL;
+    BOOL ok = SecTrustEvaluateWithError(serverTrust, &error);
+    if (error) {
+        CFRelease(error);
+    }
+    // 和原版语义对齐：evaluate成功即信任
+    return ok;
 }
 
 static NSArray * AFCertificateTrustChainForServerTrust(SecTrustRef serverTrust) {
-    CFIndex certificateCount = SecTrustGetCertificateCount(serverTrust);
+    CFArrayRef chainRef = SecTrustCopyCertificateChain(serverTrust);
+    if (!chainRef) {
+        return @[];
+    }
+    CFIndex certificateCount = CFArrayGetCount(chainRef);
     NSMutableArray *trustChain = [NSMutableArray arrayWithCapacity:(NSUInteger)certificateCount];
 
     for (CFIndex i = 0; i < certificateCount; i++) {
-        SecCertificateRef certificate = SecTrustGetCertificateAtIndex(serverTrust, i);
+        SecCertificateRef certificate = (SecCertificateRef)CFArrayGetValueAtIndex(chainRef, i);
         [trustChain addObject:(__bridge_transfer NSData *)SecCertificateCopyData(certificate)];
     }
-
+    CFRelease(chainRef);
     return [NSArray arrayWithArray:trustChain];
 }
 
 static NSArray * AFPublicKeyTrustChainForServerTrust(SecTrustRef serverTrust) {
     SecPolicyRef policy = SecPolicyCreateBasicX509();
-    CFIndex certificateCount = SecTrustGetCertificateCount(serverTrust);
+    CFArrayRef chainRef = SecTrustCopyCertificateChain(serverTrust);
+    if (!chainRef) {
+        CFRelease(policy);
+        return @[];
+    }
+    CFIndex certificateCount = CFArrayGetCount(chainRef);
     NSMutableArray *trustChain = [NSMutableArray arrayWithCapacity:(NSUInteger)certificateCount];
+
     for (CFIndex i = 0; i < certificateCount; i++) {
-        SecCertificateRef certificate = SecTrustGetCertificateAtIndex(serverTrust, i);
+        SecCertificateRef certificate = (SecCertificateRef)CFArrayGetValueAtIndex(chainRef, i);
 
         SecCertificateRef someCertificates[] = {certificate};
         CFArrayRef certificates = CFArrayCreate(NULL, (const void **)someCertificates, 1, NULL);
 
-        SecTrustRef trust;
+        SecTrustRef trust = NULL;
+        CFErrorRef evaluateError = NULL;
         __Require_noErr_Quiet(SecTrustCreateWithCertificates(certificates, policy, &trust), _out);
-        SecTrustResultType result;
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-        __Require_noErr_Quiet(SecTrustEvaluate(trust, &result), _out);
-#pragma clang diagnostic pop
-        [trustChain addObject:(__bridge_transfer id)SecTrustCopyPublicKey(trust)];
+        __Require_Quiet(SecTrustEvaluateWithError(trust, &evaluateError), _out);
 
-    _out:
+        [trustChain addObject:(__bridge_transfer id)SecTrustCopyKey(trust)];
+
+_out:
         if (trust) {
             CFRelease(trust);
         }
-
         if (certificates) {
             CFRelease(certificates);
         }
-
+        if (evaluateError) {
+            CFRelease(evaluateError);
+        }
         continue;
     }
+    CFRelease(chainRef);
     CFRelease(policy);
 
     return [NSArray arrayWithArray:trustChain];
 }
 
+
 #pragma mark -
 
-@interface AFSecurityPolicy()
+@interface AFSecurityPolicy ()
 @property (readwrite, nonatomic, assign) AFSSLPinningMode SSLPinningMode;
 @property (readwrite, nonatomic, strong) NSSet *pinnedPublicKeys;
 @end
@@ -221,14 +231,6 @@ static NSArray * AFPublicKeyTrustChainForServerTrust(SecTrustRef serverTrust) {
                   forDomain:(NSString *)domain
 {
     if (domain && self.allowInvalidCertificates && self.validatesDomainName && (self.SSLPinningMode == AFSSLPinningModeNone || [self.pinnedCertificates count] == 0)) {
-        // https://developer.apple.com/library/mac/documentation/NetworkingInternet/Conceptual/NetworkingTopics/Articles/OverridingSSLChainValidationCorrectly.html
-        //  According to the docs, you should only trust your provided certs for evaluation.
-        //  Pinned certificates are added to the trust. Without pinned certificates,
-        //  there is nothing to evaluate against.
-        //
-        //  From Apple Docs:
-        //          "Do not implicitly trust self-signed certificates as anchors (kSecTrustOptionImplicitAnchors).
-        //           Instead, add your own (self-signed) CA certificate to the list of trusted anchors."
         NSLog(@"In order to validate a domain name for self signed certificates, you MUST use pinning.");
         return NO;
     }
@@ -260,7 +262,6 @@ static NSArray * AFPublicKeyTrustChainForServerTrust(SecTrustRef serverTrust) {
                 return NO;
             }
 
-            // obtain the chain after being validated, which *should* contain the pinned certificate in the last position (if it's the Root CA)
             NSArray *serverCertificates = AFCertificateTrustChainForServerTrust(serverTrust);
             
             for (NSData *trustChainCertificate in [serverCertificates reverseObjectEnumerator]) {

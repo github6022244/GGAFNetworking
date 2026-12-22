@@ -115,7 +115,15 @@ typedef void (^AFNetworkActivityActionBlock)(BOOL networkActivityIndicatorVisibl
         if (self.networkActivityActionBlock) {
             self.networkActivityActionBlock(networkActivityIndicatorVisible);
         } else {
-            [[UIApplication sharedApplication] setNetworkActivityIndicatorVisible:networkActivityIndicatorVisible];
+            if (@available(iOS 13.0, *)) {
+                // iOS13+ 无系统菊花，不做任何操作
+                NSLog(@"[AFNetworking] setNetworkActivityIndicatorVisible:%@, API deprecated, no system indicator", networkActivityIndicatorVisible ? @"YES" : @"NO");
+            } else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+                [[UIApplication sharedApplication] setNetworkActivityIndicatorVisible:networkActivityIndicatorVisible];
+#pragma clang diagnostic pop
+            }
         }
     }
 }
